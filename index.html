@@ -170,11 +170,11 @@ button,input,textarea,select{font-family:inherit;}
   position:fixed;
   bottom:0;
   left:0;right:0;
-  height:calc(env(safe-area-inset-bottom,0px) + 180px);
+  height:calc(env(safe-area-inset-bottom,0px) + 130px);
   background:linear-gradient(to bottom,
     transparent 0%,
-    rgba(6,6,6,0.75) 25%,
-    rgba(6,6,6,1) 50%,
+    rgba(6,6,6,0.8) 35%,
+    rgba(6,6,6,1) 60%,
     #060606 100%);
   pointer-events:none;
   z-index:499;
@@ -688,6 +688,21 @@ button,input,textarea,select{font-family:inherit;}
 .disc-bar-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-light));border-radius:3px;transition:width 0.5s ease;}
 .disc-bar-val{font-size:11px;font-weight:700;color:var(--gold);width:40px;text-align:right;flex-shrink:0;}
 
+/* ===========================
+   DASHBOARD PROGRESS
+=========================== */
+.dash-header-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.dash-header-sub{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:3px}
+.dash-header-days{font-size:13px;color:var(--text-mid)}
+.dash-header-pct{text-align:right}
+.dash-header-num{font-size:32px;font-weight:900;line-height:1;background:linear-gradient(90deg,#fff8c0,var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.dash-header-pct.at-target .dash-header-num{background:linear-gradient(90deg,#4ade80,#22c55e);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.dash-header-label{font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-top:2px}
+.dash-section-label{font-size:9px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--text-muted);margin:14px 0 7px}
+.dash-rings-row{display:flex;gap:6px;justify-content:space-around;margin-bottom:14px}
+.dash-ring-item{display:flex;flex-direction:column;align-items:center;gap:5px}
+.dash-ring-label{font-size:9px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-muted)}
+
 /* Sub-nav tabs */
 .subnav{display:flex;gap:1px;background:var(--card);border-radius:12px;padding:3px;margin-bottom:16px;}
 .subnav-tab{flex:1;padding:8px 4px;text-align:center;border-radius:9px;cursor:pointer;font-size:11px;font-weight:700;color:var(--text-muted);transition:all 0.2s;border:none;background:none;}
@@ -846,21 +861,7 @@ button,input,textarea,select{font-family:inherit;}
 
   <!-- PROGRESS (dashboard: analytics + load management) -->
   <div class="view" id="view-progress">
-    <div class="subnav">
-      <button class="subnav-tab active" id="prog-tab-btn-stats" onclick="switchProgTab('stats',this)">Stats</button>
-      <button class="subnav-tab" id="prog-tab-btn-load" onclick="switchProgTab('load',this)">Load</button>
-      <button class="subnav-tab" id="prog-tab-btn-analyse" onclick="switchProgTab('analyse',this)">Analyse</button>
-      <button class="subnav-tab" id="prog-tab-btn-insights" onclick="switchProgTab('insights',this)">Insights</button>
-    </div>
-    <div id="prog-tab-stats" class="prog-tab"></div>
-    <div id="prog-tab-load" class="prog-tab" style="display:none">
-      <div id="load-tab-overview" class="load-tab"></div>
-      <div id="load-tab-log" class="load-tab" style="display:none"></div>
-      <div id="load-tab-analysis" class="load-tab" style="display:none"></div>
-      <div id="load-tab-insights" class="load-tab" style="display:none"></div>
-    </div>
-    <div id="prog-tab-analyse" class="prog-tab" style="display:none"></div>
-    <div id="prog-tab-insights" class="prog-tab" style="display:none"></div>
+    <div id="dashboardContainer"></div>
   </div>
 
   <!-- ALL (Training + Settings) -->
@@ -1530,19 +1531,23 @@ function deleteTraining(id){
 /* =============================================
    VIEW: PROGRESS — ANALYTICS PRO
 ============================================= */
-function renderProgress(){
-  const c=document.getElementById('prog-tab-stats')||document.getElementById('progressContainer');
+function renderDashboard(){
+  const c=document.getElementById('dashboardContainer');
+  if(!c) return;
   const dates=allDates();
   const today=new Date();today.setHours(0,0,0,0);
   let totalDays=dates.length,elapsed=0;
   let tc=0,tt=0,aph1=0,aph2=0,aph3=0,aphx=0,boxe=0,jjb=0,rest=0,water=0,sleep_=0,nutrition=0,supps=0,cardioTotal=0;
   const formeCount={low:0,mid:0,full:0,fire:0};
+  const dailyCompliance=[];
   dates.forEach(d=>{
-    if(d<=today) elapsed++;
+    const isPast=d<=today;
+    if(isPast) elapsed++;
     const dateStr=ds(d);
     const dd=getDay(dateStr);
     const s=dayScore(dateStr);
     tc+=s.checked;tt+=s.total;
+    if(isPast) dailyCompliance.push({date:dateStr,pct:s.total>0?Math.round(s.checked/s.total*100):0});
     if(dd.aph1)aph1++;if(dd.aph2)aph2++;if(dd.aph3)aph3++;if(dd.aph_x)aphx++;
     if(dd.boxe)boxe++;if(dd.jjb)jjb++;if(dd.rest)rest++;
     if(dd.water)water++;if(dd.sleep)sleep_++;
@@ -1552,14 +1557,12 @@ function renderProgress(){
   });
   const pct=tt>0?Math.round(tc/tt*100):0;
   const cyclePct=Math.round(elapsed/totalDays*100);
-  const circ=2*Math.PI*52;
+  const circ=2*Math.PI*48;
   const pctClamped=Math.min(pct,100);
   const off=circ*(1-pctClamped/100);
   const atTarget=pct>=COMPLIANCE_TARGET;
   const totalAPH=aph1+aph2+aph3+aphx;
   const totalSessions=totalAPH+boxe+jjb;
-
-  // === LOAD analytics ===
   const last28=getLoadsLastNDays(28);
   const last7=last28.slice(21);
   const acute=last7.reduce((s,d)=>s+d.load,0);
@@ -1567,8 +1570,9 @@ function renderProgress(){
   const acwr=chronic>0?(acute/chronic):0;
   const avgRPE=LOAD_ENTRIES.length?Math.round(LOAD_ENTRIES.reduce((s,e)=>s+(e.rpe||0),0)/LOAD_ENTRIES.length*10)/10:0;
   const totalLoadUA=LOAD_ENTRIES.reduce((s,e)=>s+e.ua,0);
-
-  // === Exo stats ===
+  const load7=last7.reduce((s,d)=>s+d.load,0);
+  const prev7=getLoadsLastNDays(14).slice(0,7).reduce((s,d)=>s+d.load,0);
+  const delta7=prev7>0?Math.round((load7-prev7)/prev7*100):null;
   const exoStats={};
   TRAININGS.forEach(t=>{
     t.exercises.forEach(e=>{
@@ -1577,192 +1581,288 @@ function renderProgress(){
       e.sets.forEach(s=>{exoStats[e.name].totalSets++;const w=parseFloat(s.weight);if(!isNaN(w)&&w>exoStats[e.name].maxWeight)exoStats[e.name].maxWeight=w;});
     });
   });
-
-  // === Forme stats ===
   const totalForme=Object.values(formeCount).reduce((a,v)=>a+v,0);
-  const formeLabels={low:{label:'Low',emoji:'😴'},mid:{label:'Mid',emoji:'💪'},full:{label:'Full',emoji:'🔥'},fire:{label:'Fire',emoji:'⚡'}};
-
-  // === RECOMMENDATIONS ===
-  const recos=[];
+  const formeLabels={low:{label:'Low',emoji:'😴',color:'#6b7280'},mid:{label:'Mid',emoji:'💪',color:'var(--gold)'},full:{label:'Full',emoji:'🔥',color:'#f97316'},fire:{label:'Fire',emoji:'⚡',color:'#ef4444'}};
   const daysLeft=Math.max(0,Math.ceil((END-today)/(86400000)));
-  const remaining=daysLeft;
-  if(pct<COMPLIANCE_TARGET&&elapsed>0) recos.push(`Tu es à ${pct}% de compliance — il faut tenir ${COMPLIANCE_TARGET}% pour l'objectif. ${remaining>0?`Il reste ${remaining} jours pour combler l'écart.`:''}`);
-  if(pct>=COMPLIANCE_TARGET) recos.push(`Excellent ! Tu es au-dessus de l'objectif ${COMPLIANCE_TARGET}% → maintiens la constance jusqu'au bout.`);
-  if(acwr>1.3) recos.push(`ACWR ${acwr.toFixed(2)} — charge récente élevée. Privilégie une séance légère ou un jour de récupération active.`);
-  if(acwr>0&&acwr<0.8) recos.push(`Charge en sous-régime (ACWR ${acwr.toFixed(2)}). Envisage d'intensifier progressivement — une séance supplémentaire cette semaine.`);
-  if(avgRPE>7.5&&LOAD_ENTRIES.length>4) recos.push(`RPE moyen à ${avgRPE}/10 — intensité élevée. Intègre des séances à RPE 5–6 pour optimiser la récupération.`);
-  if(avgRPE>0&&avgRPE<5&&LOAD_ENTRIES.length>4) recos.push(`RPE moyen faible (${avgRPE}/10). Tu peux monter l'intensité sur certaines séances pour progresser.`);
-  const combatPct=totalSessions>0?Math.round((boxe+jjb)/totalSessions*100):0;
-  if(combatPct<20&&totalSessions>5) recos.push(`Seulement ${combatPct}% de séances combat (Boxe+JJB). Vise 1 séance combat pour 2 séances APH.`);
+  const insights=[];
+  if(pct<COMPLIANCE_TARGET&&elapsed>0) insights.push({icon:'⚠️',color:'#f97316',text:`Compliance à ${pct}% — objectif ${COMPLIANCE_TARGET}%. Il reste ${daysLeft}j.`});
+  else if(pct>=COMPLIANCE_TARGET) insights.push({icon:'✅',color:'#4ade80',text:`Compliance au-dessus de l'objectif (${pct}%). Continue !`});
+  if(acwr>1.3) insights.push({icon:'🔴',color:'#ef4444',text:`ACWR ${acwr.toFixed(2)} — risque de surcharge. Récupération conseillée.`});
+  else if(acwr>0&&acwr<0.8) insights.push({icon:'🟡',color:'var(--gold)',text:`ACWR ${acwr.toFixed(2)} — sous-stimulation. Intensifie progressivement.`});
+  else if(acwr>=0.8&&acwr<=1.3&&acwr>0) insights.push({icon:'🟢',color:'#4ade80',text:`ACWR ${acwr.toFixed(2)} — zone optimale de charge.`});
+  if(avgRPE>7.5&&LOAD_ENTRIES.length>4) insights.push({icon:'💡',color:'#a78bfa',text:`RPE moyen ${avgRPE}/10 — intensité élevée. Intègre des séances RPE 5–6.`});
   const habitAvg=elapsed>0?Math.round((water+sleep_+nutrition+supps)/(elapsed*4)*100):0;
-  if(habitAvg<70&&elapsed>7) recos.push(`Habitudes à ${habitAvg}% — l'alimentation et le sommeil sont les piliers du progrès. Prioritise ces deux-là.`);
-  if(formeCount.fire+formeCount.full>0&&formeCount.low+formeCount.mid===0) recos.push(`Tu es constamment en grande forme ! Profite de ces jours pour placer tes séances les plus intenses.`);
-  if(formeCount.low>formeCount.fire+formeCount.full&&totalForme>5) recos.push(`Beaucoup de jours "Low" — vérifie la qualité du sommeil et la charge d'entraînement cumulative.`);
-  if(!recos.length) recos.push('Continue sur ta lancée — la constance est la clé de la progression à long terme.');
-
+  if(habitAvg<70&&elapsed>7) insights.push({icon:'💡',color:'#a78bfa',text:`Habitudes à ${habitAvg}% — travaille sommeil & nutrition en priorité.`});
+  if(!insights.length) insights.push({icon:'🎯',color:'var(--gold)',text:'Continue sur ta lancée — la constance prime sur tout.'});
   const chartHtml=buildWeightChart();
 
   c.innerHTML=`
-  <!-- RECOMMENDATIONS -->
-  <div class="reco-card">
-    <div class="reco-title">🎯 Recommandations</div>
-    ${recos.map(r=>`<div class="reco-item">${r}</div>`).join('')}
+  <div class="dash-header-row">
+    <div>
+      <div class="dash-header-sub">APH Fall S10 · Sem. ${Math.ceil(elapsed/7)}</div>
+      <div class="dash-header-days"><span style="color:var(--gold-light);font-weight:800">${daysLeft}</span> jours restants</div>
+    </div>
+    <div class="dash-header-pct ${atTarget?'at-target':''}">
+      <div class="dash-header-num">${pct}%</div>
+      <div class="dash-header-label">compliance</div>
+    </div>
   </div>
 
-  <!-- COMPLIANCE RING -->
-  <div class="gold-card">
-    <div class="card-title">Compliance Globale</div>
-    <div style="display:flex;align-items:center;gap:16px">
-      <div class="ring-wrap">
-        <svg viewBox="0 0 120 120" width="120" height="120">
-          <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="9"/>
-          <circle cx="60" cy="60" r="52" fill="none" stroke="url(#gGrad)" stroke-width="9"
-            stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round"/>
-          <circle cx="60" cy="8" r="3" fill="${atTarget?'#4ade80':'rgba(245,197,24,0.5)'}"
-            transform="rotate(${COMPLIANCE_TARGET*3.6} 60 60)"/>
-          <defs><linearGradient id="gGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="${atTarget?'#4ade80':'#FFD94A'}"/>
-            <stop offset="100%" stop-color="${atTarget?'#22c55e':'#F5C518'}"/>
-          </linearGradient></defs>
-        </svg>
-        <div class="ring-inner">
-          <div class="ring-pct">${pct}</div>
-          <div class="ring-sub">%</div>
-          ${atTarget?'<div style="font-size:9px;color:#4ade80;margin-top:2px">✓ Objectif</div>':`<div style="font-size:9px;color:var(--text-muted);margin-top:2px">Cible ${COMPLIANCE_TARGET}%</div>`}
-        </div>
-      </div>
+  <div class="dash-section-label">Timeline compliance · ${elapsed} jours</div>
+  <div class="glass-card" style="padding:12px 10px 8px">
+    ${buildComplianceTimeline(dailyCompliance,totalDays)}
+  </div>
+
+  <div class="dash-rings-row">
+    <div class="dash-ring-item">
+      <svg viewBox="0 0 110 110" width="86" height="86">
+        <circle cx="55" cy="55" r="48" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8"/>
+        <circle cx="55" cy="55" r="48" fill="none" stroke="${atTarget?'url(#dkGreen)':'url(#dkGold)'}" stroke-width="8"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round"
+          transform="rotate(-90 55 55)"/>
+        <circle cx="55" cy="7" r="3.5" fill="rgba(245,197,24,0.5)"
+          transform="rotate(${COMPLIANCE_TARGET*3.6-90} 55 55)"/>
+        <defs>
+          <linearGradient id="dkGold" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#FFD94A"/><stop offset="100%" stop-color="#F5C518"/>
+          </linearGradient>
+          <linearGradient id="dkGreen" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#22c55e"/>
+          </linearGradient>
+        </defs>
+        <text x="55" y="52" text-anchor="middle" fill="${atTarget?'#4ade80':'var(--gold)'}" font-size="16" font-weight="900">${pct}%</text>
+        <text x="55" y="64" text-anchor="middle" fill="rgba(240,240,240,0.35)" font-size="9">/${COMPLIANCE_TARGET}%</text>
+      </svg>
+      <div class="dash-ring-label">Compliance</div>
+    </div>
+    <div class="dash-ring-item">
+      <svg viewBox="0 0 110 110" width="86" height="86">
+        <circle cx="55" cy="55" r="48" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8"/>
+        <circle cx="55" cy="55" r="48" fill="none" stroke="rgba(161,161,170,0.5)" stroke-width="8"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${(circ*(1-cyclePct/100)).toFixed(1)}" stroke-linecap="round"
+          transform="rotate(-90 55 55)"/>
+        <text x="55" y="52" text-anchor="middle" fill="var(--text-mid)" font-size="16" font-weight="900">${cyclePct}%</text>
+        <text x="55" y="64" text-anchor="middle" fill="rgba(240,240,240,0.3)" font-size="9">${elapsed}/${totalDays}j</text>
+      </svg>
+      <div class="dash-ring-label">Cycle écoulé</div>
+    </div>
+    <div class="dash-ring-item">
+      ${buildACWRGauge(acwr)}
+      <div class="dash-ring-label">ACWR</div>
+    </div>
+  </div>
+
+  <div class="dash-section-label">Volume séances · ${totalSessions} total</div>
+  <div class="glass-card" style="padding:12px 14px 10px">
+    <div style="display:flex;gap:12px;align-items:flex-end">
       <div style="flex:1">
-        <div style="font-size:22px;font-weight:900;color:var(--gold)">${elapsed}<span style="font-size:13px;color:var(--text-muted);font-weight:400"> / ${totalDays} j</span></div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:2px">Jours écoulés</div>
-        <div style="position:relative;margin-top:10px">
-          <div class="prog-wrap" style="margin:0"><div class="prog-bar" style="width:${pctClamped}%;${atTarget?'background:linear-gradient(90deg,#4ade80,#22c55e)':''}"></div></div>
-          <div style="position:absolute;top:-2px;left:${COMPLIANCE_TARGET}%;width:2px;height:calc(100% + 4px);background:rgba(245,197,24,0.7);border-radius:1px"></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;margin-top:4px">
-          <div style="font-size:10px;color:var(--text-muted)">${cyclePct}% du cycle</div>
-          <div style="font-size:10px;color:${atTarget?'#4ade80':'rgba(245,197,24,0.7)'}">Objectif ${COMPLIANCE_TARGET}%</div>
-        </div>
+        ${[
+          {label:'APH1',val:aph1,color:'var(--gold)'},
+          {label:'APH2',val:aph2,color:'#FFD94A'},
+          {label:'APH3',val:aph3,color:'#f97316'},
+          {label:'Custom',val:aphx,color:'#a78bfa'},
+          {label:'Boxe',val:boxe,color:'#60a5fa'},
+          {label:'JJB',val:jjb,color:'#4ade80'},
+        ].map(s=>{
+          const maxSess=Math.max(aph1,aph2,aph3,aphx,boxe,jjb,1);
+          const bw=Math.round(s.val/maxSess*100);
+          return `<div style="display:flex;align-items:center;gap:7px;margin-bottom:5px">
+            <div style="width:44px;font-size:10px;color:var(--text-muted);text-align:right">${s.label}</div>
+            <div style="flex:1;height:10px;border-radius:4px;background:rgba(255,255,255,0.05);overflow:hidden">
+              <div style="height:100%;width:${bw}%;background:${s.color};border-radius:4px;transition:width 0.4s"></div>
+            </div>
+            <div style="width:18px;font-size:11px;font-weight:800;color:${s.color}">${s.val}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div style="text-align:center;min-width:60px">
+        <div style="font-size:38px;font-weight:900;line-height:1;background:linear-gradient(135deg,#fff8c0,var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent">${totalSessions}</div>
+        <div style="font-size:9px;color:var(--text-muted);margin-top:3px">SÉANCES</div>
+        <div style="font-size:11px;color:var(--text-mid);margin-top:6px">${rest} repos</div>
       </div>
     </div>
   </div>
 
-  <!-- FORME ANALYTICS -->
-  ${totalForme>0?`
-  <div class="section-label">Forme du Jour</div>
-  <div class="glass-card">
-    ${['fire','full','mid','low'].map(v=>{
-      const f=formeLabels[v];
-      const n=formeCount[v];
-      const pctF=totalForme>0?Math.round(n/totalForme*100):0;
-      return `<div class="forme-bar-row">
-        <div class="forme-bar-label ${v}">${f.emoji} ${f.label}</div>
-        <div class="forme-bar-track"><div class="forme-bar-fill ${v}" style="width:${pctF}%"></div></div>
-        <div class="forme-bar-val">${n}</div>
-      </div>`;
-    }).join('')}
-    <div style="font-size:11px;color:var(--text-muted);margin-top:8px">
-      Forme dominante : <b style="color:var(--gold)">${(()=>{const best=Object.entries(formeCount).sort((a,b)=>b[1]-a[1])[0];return best&&best[1]>0?formeLabels[best[0]].emoji+' '+formeLabels[best[0]].label:'—';})()}</b>
-      · ${totalForme} jours renseignés
-    </div>
-  </div>`:''}
-
-  <!-- SÉANCES -->
-  <div class="section-label">Volume Séances</div>
-  <div class="stats-grid c4">
-    <div class="stat-card"><div class="stat-val">${aph1}</div><div class="stat-lbl">APH1</div></div>
-    <div class="stat-card"><div class="stat-val">${aph2}</div><div class="stat-lbl">APH2</div></div>
-    <div class="stat-card"><div class="stat-val">${aph3}</div><div class="stat-lbl">APH3</div></div>
-    <div class="stat-card"><div class="stat-val">${aphx}</div><div class="stat-lbl">Custom</div></div>
-  </div>
-  <div class="stats-grid c3">
-    <div class="stat-card"><div class="stat-val">${boxe}</div><div class="stat-lbl">Boxe</div></div>
-    <div class="stat-card"><div class="stat-val">${jjb}</div><div class="stat-lbl">JJB</div></div>
-    <div class="stat-card"><div class="stat-val">${totalSessions}</div><div class="stat-lbl">Total</div></div>
-  </div>
-
-  <!-- INTENSITÉ / LOAD -->
   ${LOAD_ENTRIES.length>0?`
-  <div class="section-label">Charge & Intensité</div>
-  <div class="kpi-grid">
-    <div class="kpi-card">
-      <div class="kpi-val small">${totalLoadUA}</div>
-      <div class="kpi-label">Total UA</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-val small">${avgRPE||'—'}</div>
-      <div class="kpi-label">RPE Moyen</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-val small">${acute||'—'}</div>
-      <div class="kpi-label">Charge 7j</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-val small" style="font-size:16px">${acwr>0?acwr.toFixed(2):'—'}</div>
-      <div class="kpi-label">ACWR</div>
-      ${acwr>0?`<span class="acwr-zone ${acwr<0.8?'acwr-low':acwr<=1.3?'acwr-ok':'acwr-high'}">${acwr<0.8?'Sous-charge':acwr<=1.3?'Optimal':'Surcharge'}</span>`:''}
+  <div class="dash-section-label">Charge (UA) · 28 derniers jours</div>
+  <div class="glass-card" style="padding:12px 10px 8px">
+    ${buildLoadTimeline(last28)}
+    <div style="display:flex;gap:0;margin-top:10px;border-top:1px solid var(--glass-border);padding-top:10px">
+      ${[
+        {val:load7||(0),lbl:'7j',extra:delta7!==null?`<span style="font-size:9px;color:${delta7>=0?'#4ade80':'#ef4444'}">${delta7>0?'+':''}${delta7}%</span>`:''},
+        {val:Math.round(chronic)||(0),lbl:'Chron./sem'},
+        {val:avgRPE||'—',lbl:'RPE moy.'},
+        {val:acwr>0?acwr.toFixed(2):'—',lbl:'ACWR',color:acwr<0.8||acwr>1.3?'#ef4444':'#4ade80'},
+      ].map(k=>`<div style="flex:1;text-align:center">
+        <div style="font-size:16px;font-weight:900;color:${k.color||'var(--gold)'};">${k.val}</div>
+        <div style="font-size:9px;color:var(--text-muted);margin-top:2px">${k.lbl} ${k.extra||''}</div>
+      </div>`).join('')}
     </div>
   </div>
-  <div class="glass-card">${buildLoadBarChart(last28)}</div>
-
-  <!-- RPE distribution -->
-  ${(()=>{
-    const rpeMap={};
-    LOAD_ENTRIES.forEach(e=>{if(e.rpe){if(!rpeMap[e.rpe])rpeMap[e.rpe]=0;rpeMap[e.rpe]++;}});
-    const total=Object.values(rpeMap).reduce((a,v)=>a+v,0);
-    if(!total) return '';
-    const zones=[{label:'Facile',range:[1,4],color:'#4ade80'},{label:'Modéré',range:[5,6],color:'var(--gold)'},{label:'Difficile',range:[7,8],color:'#f97316'},{label:'Max',range:[9,10],color:'#ef4444'}];
-    return `<div class="glass-card"><div class="card-title">Distribution RPE</div>
-    ${zones.map(z=>{
-      const n=Object.entries(rpeMap).filter(([r])=>+r>=z.range[0]&&+r<=z.range[1]).reduce((a,[,v])=>a+v,0);
-      const p=Math.round(n/total*100);
-      return `<div class="disc-bar-row">
-        <div class="disc-bar-label" style="color:${z.color}">${z.label}</div>
-        <div class="disc-bar-track"><div class="disc-bar-fill" style="width:${p}%;background:${z.color}"></div></div>
-        <div class="disc-bar-val" style="color:${z.color}">${n}</div>
-      </div>`;
-    }).join('')}</div>`;
-  })()}
   `:''}
 
-  <!-- HABITUDES -->
-  <div class="section-label">Habitudes</div>
-  <div class="glass-card">
-    ${listRow('Hydratation OK',water,elapsed)}
-    ${listRow('Sommeil OK',sleep_,elapsed)}
-    ${listRow('Nutrition OK',nutrition,elapsed)}
-    ${listRow('Compléments OK',supps,elapsed)}
-    ${listRow('Jours repos',rest,elapsed)}
-  </div>
+  ${totalForme>0?`
+  <div class="dash-section-label">Forme du jour · ${totalForme} jours</div>
+  <div class="glass-card" style="padding:12px 14px 10px">
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      ${['fire','full','mid','low'].map(v=>{
+        const f=formeLabels[v];const n=formeCount[v];
+        const p=totalForme>0?Math.round(n/totalForme*100):0;
+        return `<div style="flex:1;text-align:center;padding:8px 4px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06)">
+          <div style="font-size:16px">${f.emoji}</div>
+          <div style="font-size:15px;font-weight:900;color:${f.color};margin-top:2px">${n}</div>
+          <div style="font-size:9px;color:var(--text-muted)">${p}%</div>
+        </div>`;
+      }).join('')}
+    </div>
+    ${buildFormeTimeline(dates,today)}
+  </div>`:''}
 
-  <!-- CARDIO -->
-  <div class="section-label">Cardio Finisher</div>
-  <div class="glass-card">
-    <div class="list-row">
-      <div class="list-lbl">Zone 2 · 10 min</div>
-      <div style="text-align:right">
-        <div class="list-val">${cardioTotal}<span style="font-size:11px;color:var(--text-muted);font-weight:400"> / ${totalAPH} APH</span></div>
-        <div class="prog-wrap" style="width:80px;margin:3px 0 0 auto"><div class="prog-bar" style="width:${totalAPH>0?Math.round(cardioTotal/totalAPH*100):0}%"></div></div>
-      </div>
+  <div class="dash-section-label">Habitudes</div>
+  <div class="glass-card" style="padding:12px 14px">
+    <div style="display:flex;gap:8px;justify-content:space-around">
+      ${[
+        {label:'Eau',val:water,icon:'💧'},
+        {label:'Sommeil',val:sleep_,icon:'🌙'},
+        {label:'Nutri.',val:nutrition,icon:'🥗'},
+        {label:'Suppl.',val:supps,icon:'💊'},
+      ].map(h=>{
+        const p=elapsed>0?Math.round(h.val/elapsed*100):0;
+        const color=p>=80?'#4ade80':p>=50?'var(--gold)':'#f97316';
+        const r=18,c2=Math.PI*2*r;
+        return `<div style="text-align:center">
+          <div style="font-size:14px;margin-bottom:4px">${h.icon}</div>
+          <div style="position:relative;width:44px;height:44px;margin:0 auto">
+            <svg viewBox="0 0 44 44" width="44" height="44">
+              <circle cx="22" cy="22" r="${r}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="4"/>
+              <circle cx="22" cy="22" r="${r}" fill="none" stroke="${color}" stroke-width="4"
+                stroke-dasharray="${c2.toFixed(1)}" stroke-dashoffset="${(c2*(1-p/100)).toFixed(1)}"
+                stroke-linecap="round" transform="rotate(-90 22 22)"/>
+              <text x="22" y="27" text-anchor="middle" fill="${color}" font-size="10" font-weight="800">${p}%</text>
+            </svg>
+          </div>
+          <div style="font-size:9px;color:var(--text-muted);margin-top:4px">${h.label}</div>
+        </div>`;
+      }).join('')}
     </div>
   </div>
 
-  <!-- RECORDS -->
+  <div class="dash-section-label">Insights</div>
+  <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px">
+    ${insights.map(i=>`
+      <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:12px">
+        <span style="font-size:14px;flex-shrink:0;margin-top:1px">${i.icon}</span>
+        <span style="color:var(--text-mid);font-size:12px;line-height:1.4">${i.text}</span>
+      </div>`).join('')}
+  </div>
+
   ${Object.keys(exoStats).length?`
-  <div class="section-label">Records & Performances</div>
-  <div class="glass-card">
-    ${Object.entries(exoStats).sort((a,b)=>b[1].maxWeight-a[1].maxWeight).slice(0,8).map(([name,s])=>`
+  <div class="dash-section-label">Records soulevés</div>
+  <div class="glass-card" style="padding:10px 14px">
+    ${Object.entries(exoStats).filter(([,s])=>s.maxWeight>0).sort((a,b)=>b[1].maxWeight-a[1].maxWeight).slice(0,6).map(([name,s])=>`
       <div class="list-row">
         <div class="list-lbl" style="font-size:12px">${name}</div>
         <div style="text-align:right">
-          <div style="font-size:14px;font-weight:700;color:var(--gold)">${s.maxWeight>0?s.maxWeight+'kg':'—'}</div>
-          <div style="font-size:10px;color:var(--text-muted)">${s.totalSets} séries · ${s.sessions} séances</div>
+          <div style="font-size:14px;font-weight:800;color:var(--gold)">${s.maxWeight}kg</div>
+          <div style="font-size:10px;color:var(--text-muted)">${s.sessions} séances</div>
         </div>
       </div>`).join('')}
   </div>`:''}
 
-  <!-- WEIGHT PROGRESSION CHARTS -->
   ${chartHtml}
   `;
+}
+
+function buildComplianceTimeline(days,totalDays){
+  if(!days.length) return '<div style="text-align:center;padding:20px;color:var(--text-muted);font-size:12px">Aucune donnée</div>';
+  const W=330,H=72,PL=0,PR=0,PT=4,PB=18;
+  const n=days.length;
+  const xStep=(W-PL-PR)/(Math.max(n-1,1));
+  const px=i=>PL+i*xStep;
+  const py=v=>PT+(H-PT-PB)*(1-v/100);
+  let polyFill='',polyLine='',dots='',xlabels='';
+  days.forEach((d,i)=>{
+    const x=px(i).toFixed(1),y=py(d.pct).toFixed(1);
+    polyFill+=`${x},${y} `;
+    polyLine+=`${x},${y} `;
+    const color=d.pct>=COMPLIANCE_TARGET?'#4ade80':d.pct>=60?'var(--gold)':'#f97316';
+    if(n<=30) dots+=`<circle cx="${x}" cy="${y}" r="2.5" fill="${color}" stroke="none"/>`;
+    if(i===0||i===n-1||(n>14&&i===Math.floor(n/2))){
+      const dd=new Date(d.date+'T00:00:00');
+      xlabels+=`<text x="${x}" y="${H-2}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" fill="rgba(240,240,240,0.3)" font-size="8">${dd.getDate()}/${dd.getMonth()+1}</text>`;
+    }
+  });
+  polyFill+=`${px(n-1).toFixed(1)},${H-PB} ${px(0).toFixed(1)},${H-PB}`;
+  const targetY=py(COMPLIANCE_TARGET).toFixed(1);
+  const gId='cg'+Math.random().toString(36).slice(2,6);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
+    <defs><linearGradient id="${gId}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--gold)" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="var(--gold)" stop-opacity="0"/>
+    </linearGradient></defs>
+    <line x1="0" y1="${targetY}" x2="${W}" y2="${targetY}" stroke="rgba(245,197,24,0.2)" stroke-width="1" stroke-dasharray="4,3"/>
+    <polygon points="${polyFill}" fill="url(#${gId})"/>
+    <polyline points="${polyLine.trim()}" fill="none" stroke="url(#dkGold)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${dots}${xlabels}
+    <text x="${W-2}" y="${parseFloat(targetY)-3}" text-anchor="end" fill="rgba(245,197,24,0.4)" font-size="8">${COMPLIANCE_TARGET}%</text>
+  </svg>`;
+}
+function buildLoadTimeline(last28){
+  const W=330,H=86,PB=14;
+  const vals=last28.map(d=>d.load);
+  const maxV=Math.max(...vals,1);
+  const barW=Math.floor(W/28)-1;
+  let bars='',xlabels='';
+  last28.forEach((d,i)=>{
+    const x=i*(barW+1);
+    const bh=Math.max(vals[i]/maxV*(H-PB),vals[i]>0?3:1);
+    const y=H-PB-bh;
+    const isToday=d.date===ds(new Date());
+    const color=vals[i]===0?'rgba(255,255,255,0.05)':vals[i]<maxV*0.4?'rgba(245,197,24,0.3)':vals[i]<maxV*0.7?'rgba(245,197,24,0.6)':'var(--gold)';
+    bars+=`<rect x="${x}" y="${y.toFixed(1)}" width="${barW}" height="${bh.toFixed(1)}" rx="2" fill="${isToday?'white':color}" opacity="${isToday?0.9:1}"/>`;
+    if(i===0||i===6||i===13||i===20||i===27){
+      const dd=new Date(d.date+'T00:00:00');
+      xlabels+=`<text x="${(x+barW/2).toFixed(1)}" y="${H-1}" text-anchor="middle" fill="rgba(240,240,240,0.28)" font-size="8">${dd.getDate()}/${dd.getMonth()+1}</text>`;
+    }
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${bars}${xlabels}</svg>`;
+}
+function buildFormeTimeline(dates,today){
+  const formeColors={low:'#374151',mid:'rgba(245,197,24,0.6)',full:'rgba(249,115,22,0.7)',fire:'rgba(239,68,68,0.8)'};
+  const cells=dates.filter(d=>d<=today).map(d=>{
+    const dd=getDay(ds(d));
+    const color=dd.forme?formeColors[dd.forme]:'rgba(255,255,255,0.05)';
+    return `<div style="flex:1;height:12px;border-radius:2px;background:${color};min-width:0"></div>`;
+  }).join('');
+  return `<div style="display:flex;gap:2px;align-items:center">${cells}</div>`;
+}
+function buildACWRGauge(acwr){
+  const zones=[
+    {from:210,to:150,color:'rgba(239,68,68,0.5)'},
+    {from:150,to:30,color:'rgba(74,222,128,0.5)'},
+    {from:30,to:-30,color:'rgba(239,68,68,0.5)'},
+  ];
+  const toRad=a=>a*Math.PI/180;
+  const arcPt=(a,r,cx,cy)=>[cx+r*Math.cos(toRad(a)),cy+r*Math.sin(toRad(a))];
+  const arc=(a1,a2,r,cx,cy)=>{
+    const[x1,y1]=arcPt(a1,r,cx,cy);
+    const[x2,y2]=arcPt(a2,r,cx,cy);
+    const large=Math.abs(a2-a1)>180?1:0;
+    return `M${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${large},0 ${x2.toFixed(2)},${y2.toFixed(2)}`;
+  };
+  const cx=55,cy=58,r=42;
+  const needleRatio=acwr>0?Math.min(acwr/2,1):0;
+  const needleAngle=210-needleRatio*240;
+  const[nx,ny]=arcPt(needleAngle,r*0.75,cx,cy);
+  const nColor=acwr<0.8||acwr>1.3?'#ef4444':'#4ade80';
+  return `<svg viewBox="0 0 110 100" width="86" height="80">
+    <path d="${arc(210,150,r,cx,cy)}" fill="none" stroke="rgba(239,68,68,0.45)" stroke-width="8" stroke-linecap="round"/>
+    <path d="${arc(150,30,r,cx,cy)}" fill="none" stroke="rgba(74,222,128,0.45)" stroke-width="8" stroke-linecap="round"/>
+    <path d="${arc(30,-30,r,cx,cy)}" fill="none" stroke="rgba(239,68,68,0.45)" stroke-width="8" stroke-linecap="round"/>
+    ${acwr>0?`<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(2)}" y2="${ny.toFixed(2)}" stroke="${nColor}" stroke-width="3" stroke-linecap="round"/>`:''}
+    <circle cx="${cx}" cy="${cy}" r="4" fill="var(--surface)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+    <text x="${cx}" y="${cy+22}" text-anchor="middle" fill="${nColor}" font-size="11" font-weight="900">${acwr>0?acwr.toFixed(2):'—'}</text>
+  </svg>`;
 }
 function listRow(label,val,total){
   const pct=total>0?Math.round(val/total*100):0;
@@ -2231,7 +2331,7 @@ function refreshView(){
   if(currentView==='today') renderToday();
   else if(currentView==='week') renderWeek();
   else if(currentView==='seances') renderSeances();
-  else if(currentView==='progress') renderProgTab(progTab);
+  else if(currentView==='progress') renderDashboard();
   else if(currentView==='all'){ renderTrainingHistory(); }
 }
 
