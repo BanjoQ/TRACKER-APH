@@ -130,26 +130,17 @@ button,input,textarea,select{font-family:inherit;}
 /* ===========================
    BOTTOM NAV (floating pill)
 =========================== */
-/* Mask that hides scrolling content behind the floating nav */
-body::after{
-  content:'';position:fixed;
-  bottom:0;left:0;right:0;
-  height:calc(env(safe-area-inset-bottom,0px) + 20px);
-  background:var(--black);
-  z-index:499;pointer-events:none;
-}
 .bottom-nav{
   position:fixed;
-  bottom:calc(env(safe-area-inset-bottom,0px) + 20px);
-  left:max(12px,env(safe-area-inset-left,12px));
-  right:max(12px,env(safe-area-inset-right,12px));
+  bottom:calc(env(safe-area-inset-bottom,0px) + 22px);
+  left:14px;right:14px;
   z-index:500;
-  background:#0d0d0d;
-  border:1px solid rgba(245,197,24,0.18);
-  border-radius:22px;
-  display:flex;align-items:center;
-  height:56px;
-  box-shadow:0 6px 32px rgba(0,0,0,0.8),0 1px 0 rgba(255,255,255,0.04) inset;
+  background:#111;
+  border:1px solid rgba(245,197,24,0.2);
+  border-radius:24px;
+  display:flex;align-items:stretch;
+  height:58px;
+  box-shadow:0 8px 40px rgba(0,0,0,0.9);
   overflow:hidden;
 }
 .nav-item{
@@ -177,7 +168,7 @@ body::after{
 =========================== */
 .main{
   position:relative;z-index:1;
-  padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 100px);
+  padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 102px);
   max-width:600px;margin:0 auto;
 }
 .view{display:none;animation:fadeView 0.22s ease;}
@@ -506,13 +497,14 @@ body::after{
 =========================== */
 #toast{
   position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(60px);
+  opacity:0;visibility:hidden;
   background:#1a1a1a;border:1px solid var(--gold-glow);
   color:var(--text);font-size:13px;font-weight:600;
   padding:11px 22px;border-radius:22px;z-index:700;
   transition:transform 0.3s ease;white-space:nowrap;
   box-shadow:var(--shadow);pointer-events:none;
 }
-#toast.show{transform:translateX(-50%) translateY(0);}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible;}
 
 /* ===========================
    CARDIO ROW
@@ -679,10 +671,11 @@ body::after{
 .disc-bar-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-light));border-radius:3px;transition:width 0.5s ease;}
 .disc-bar-val{font-size:11px;font-weight:700;color:var(--gold);width:40px;text-align:right;flex-shrink:0;}
 
-/* Sub-nav tabs (Load module) */
+/* Sub-nav tabs */
 .subnav{display:flex;gap:1px;background:var(--card);border-radius:12px;padding:3px;margin-bottom:16px;}
 .subnav-tab{flex:1;padding:8px 4px;text-align:center;border-radius:9px;cursor:pointer;font-size:11px;font-weight:700;color:var(--text-muted);transition:all 0.2s;border:none;background:none;}
 .subnav-tab.active{background:var(--gold-dim);color:var(--gold);border:1px solid rgba(245,197,24,0.25);}
+.prog-tab{}
 
 /* ===========================
    FORME DU JOUR
@@ -834,13 +827,32 @@ body::after{
     <div id="seancesContainer"></div>
   </div>
 
-  <!-- TRAINING LOG -->
-  <div class="view" id="view-training">
-    <div class="section-label">Nouvelle séance</div>
+  <!-- PROGRESS (dashboard: analytics + load management) -->
+  <div class="view" id="view-progress">
+    <div class="subnav">
+      <button class="subnav-tab active" id="prog-tab-btn-stats" onclick="switchProgTab('stats',this)">Stats</button>
+      <button class="subnav-tab" id="prog-tab-btn-load" onclick="switchProgTab('load',this)">Load</button>
+      <button class="subnav-tab" id="prog-tab-btn-analyse" onclick="switchProgTab('analyse',this)">Analyse</button>
+      <button class="subnav-tab" id="prog-tab-btn-insights" onclick="switchProgTab('insights',this)">Insights</button>
+    </div>
+    <div id="prog-tab-stats" class="prog-tab"></div>
+    <div id="prog-tab-load" class="prog-tab" style="display:none">
+      <div id="load-tab-overview" class="load-tab"></div>
+      <div id="load-tab-log" class="load-tab" style="display:none"></div>
+      <div id="load-tab-analysis" class="load-tab" style="display:none"></div>
+      <div id="load-tab-insights" class="load-tab" style="display:none"></div>
+    </div>
+    <div id="prog-tab-analyse" class="prog-tab" style="display:none"></div>
+    <div id="prog-tab-insights" class="prog-tab" style="display:none"></div>
+  </div>
+
+  <!-- ALL (Training + Settings) -->
+  <div class="view" id="view-all">
+    <div class="section-label">Journal d'entraînement</div>
     <div class="training-date-selector">
       <input type="date" id="trainingDate">
     </div>
-    <div class="session-picker" id="sessionPicker">
+    <div class="session-picker" id="sessionPicker2">
       <div class="session-pill active" data-session="APH1" onclick="selectSession('APH1')">APH1</div>
       <div class="session-pill" data-session="APH2" onclick="selectSession('APH2')">APH2</div>
       <div class="session-pill" data-session="APH3" onclick="selectSession('APH3')">APH3</div>
@@ -848,34 +860,11 @@ body::after{
       <div class="session-pill" data-session="BOXE" onclick="selectSession('BOXE')">Boxe</div>
       <div class="session-pill" data-session="JJB" onclick="selectSession('JJB')">JJB</div>
     </div>
-    <div id="trainingExos"></div>
+    <div id="trainingExos2"></div>
     <button class="save-training-btn" onclick="saveTraining()">Sauvegarder la séance</button>
     <div class="section-label" style="margin-top:24px">Historique</div>
-    <div id="trainingHistory"></div>
-  </div>
-
-  <!-- PROGRESS -->
-  <div class="view" id="view-progress">
-    <div id="progressContainer"></div>
-  </div>
-
-  <!-- LOAD MONITOR -->
-  <div class="view" id="view-load">
-    <div class="subnav">
-      <button class="subnav-tab active" onclick="switchLoadTab('overview',this)">Overview</button>
-      <button class="subnav-tab" onclick="switchLoadTab('log',this)">Journal</button>
-      <button class="subnav-tab" onclick="switchLoadTab('analysis',this)">Analyse</button>
-      <button class="subnav-tab" onclick="switchLoadTab('insights',this)">Insights</button>
-    </div>
-    <div id="load-tab-overview" class="load-tab"></div>
-    <div id="load-tab-log" class="load-tab" style="display:none"></div>
-    <div id="load-tab-analysis" class="load-tab" style="display:none"></div>
-    <div id="load-tab-insights" class="load-tab" style="display:none"></div>
-  </div>
-
-  <!-- SETTINGS -->
-  <div class="view" id="view-settings">
-    <div class="section-label">Données</div>
+    <div id="trainingHistory2"></div>
+    <div class="section-label" style="margin-top:24px">Réglages</div>
     <div class="actions-row">
       <button class="action-btn" onclick="exportData()">Exporter</button>
       <button class="action-btn" onclick="document.getElementById('importFile').click()">Importer</button>
@@ -904,25 +893,19 @@ body::after{
 <!-- BOTTOM NAV -->
 <nav class="bottom-nav">
   <button class="nav-item active" data-view="today" onclick="switchView('today',this)">
-    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg></span>Aujourd'hui
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/></svg></span>Today
   </button>
   <button class="nav-item" data-view="week" onclick="switchView('week',this)">
     <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="3,15 8,10 12,13 17,7 21,10"/></svg></span>Semaine
   </button>
   <button class="nav-item" data-view="seances" onclick="switchView('seances',this)">
-    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg></span>Séances
-  </button>
-  <button class="nav-item" data-view="load" onclick="switchView('load',this)">
-    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,12 6,12 8,6 10,18 12,12 16,12 18,8 20,12 22,12"/></svg></span>Load
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg></span>Séances
   </button>
   <button class="nav-item" data-view="progress" onclick="switchView('progress',this)">
-    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>Progress
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,17 7,12 11,15 16,8 22,8"/><line x1="22" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="8"/></svg></span>Progress
   </button>
-  <button class="nav-item" data-view="training" onclick="switchView('training',this)">
-    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2"/><circle cx="18" cy="12" r="2"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="4" y1="9" x2="4" y2="15"/><line x1="20" y1="9" x2="20" y2="15"/><line x1="2" y1="10" x2="2" y2="14"/><line x1="22" y1="10" x2="22" y2="14"/></svg></span>Training
-  </button>
-  <button class="nav-item" data-view="settings" onclick="switchView('settings',this)">
-    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Réglages
+  <button class="nav-item" data-view="all" onclick="switchView('all',this)">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="1.5" fill="currentColor" stroke="none"/><line x1="9" y1="6" x2="20" y2="6"/><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><line x1="9" y1="12" x2="20" y2="12"/><circle cx="5" cy="18" r="1.5" fill="currentColor" stroke="none"/><line x1="9" y1="18" x2="20" y2="18"/></svg></span>All
   </button>
 </nav>
 
@@ -1446,7 +1429,8 @@ function renderTrainingExos(){
       <textarea class="exo-comment" rows="1" id="comment-${ei}" placeholder="Commentaire..."></textarea>
     </div>`;
   });
-  document.getElementById('trainingExos').innerHTML=html;
+  const tExosEl=document.getElementById('trainingExos2')||document.getElementById('trainingExos');
+  if(tExosEl) tExosEl.innerHTML=html;
   exos.forEach((_,ei)=>addSet(ei));
 }
 function addSet(ei){
@@ -1486,7 +1470,8 @@ function saveTraining(){
   save();renderTrainingHistory();showToast('Séance sauvegardée !');renderTrainingExos();
 }
 function renderTrainingHistory(){
-  const c=document.getElementById('trainingHistory');
+  const c=document.getElementById('trainingHistory2')||document.getElementById('trainingHistory');
+  if(!c) return;
   if(!TRAININGS.length){c.innerHTML='<div style="text-align:center;padding:30px;color:var(--text-muted)">Aucune séance enregistrée</div>';return;}
   let html='';
   TRAININGS.slice(0,20).forEach(t=>{
@@ -1528,7 +1513,7 @@ function deleteTraining(id){
    VIEW: PROGRESS — ANALYTICS PRO
 ============================================= */
 function renderProgress(){
-  const c=document.getElementById('progressContainer');
+  const c=document.getElementById('prog-tab-stats')||document.getElementById('progressContainer');
   const dates=allDates();
   const today=new Date();today.setHours(0,0,0,0);
   let totalDays=dates.length,elapsed=0;
@@ -1834,8 +1819,6 @@ function switchLoadTab(tab, btn){
   loadTab=tab;
   document.querySelectorAll('.load-tab').forEach(t=>t.style.display='none');
   document.getElementById('load-tab-'+tab).style.display='block';
-  document.querySelectorAll('.subnav-tab').forEach(b=>b.classList.remove('active'));
-  if(btn) btn.classList.add('active');
   renderLoadTab(tab);
 }
 
@@ -2203,6 +2186,21 @@ function closeMod(evt,force){
 /* =============================================
    VIEW SWITCH
 ============================================= */
+let progTab='stats';
+function switchProgTab(tab,btn){
+  progTab=tab;
+  document.querySelectorAll('.prog-tab').forEach(t=>t.style.display='none');
+  document.getElementById('prog-tab-'+tab).style.display='block';
+  document.querySelectorAll('#view-progress .subnav-tab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderProgTab(tab);
+}
+function renderProgTab(tab){
+  if(tab==='stats') renderProgress();
+  else if(tab==='load') renderLoadTab(loadTab);
+  else if(tab==='analyse') renderLoadAnalysis();
+  else if(tab==='insights') renderLoadInsights();
+}
 function switchView(name,btn){
   currentView=name;
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
@@ -2215,9 +2213,8 @@ function refreshView(){
   if(currentView==='today') renderToday();
   else if(currentView==='week') renderWeek();
   else if(currentView==='seances') renderSeances();
-  else if(currentView==='progress') renderProgress();
-  else if(currentView==='training') renderTrainingHistory();
-  else if(currentView==='load') renderLoadTab(loadTab);
+  else if(currentView==='progress') renderProgTab(progTab);
+  else if(currentView==='all'){ renderTrainingHistory(); }
 }
 
 /* =============================================
